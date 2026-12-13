@@ -52,6 +52,11 @@ type MsgFetchResult struct {
 	Manual bool
 }
 
+// MsgUpdateAvailable reports that a newer release than the running one exists.
+type MsgUpdateAvailable struct {
+	Latest string
+}
+
 // MsgDiffLoaded reports the result of a diff load, success or failure. A
 // failed diff is not fatal to the app (Err is shown inside the diff pane
 // itself, via diffPane.setError) -- see the M1 roadmap's "Done when: ... a

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -11,17 +12,20 @@ import (
 	"github.com/eurico-martins/lazytree/internal/config"
 	"github.com/eurico-martins/lazytree/internal/git"
 	"github.com/eurico-martins/lazytree/internal/ui"
+	"github.com/eurico-martins/lazytree/internal/update"
 )
 
 const usage = `lazytree - a terminal UI for exploring Git history
 
 Usage:
   lazytree [path]      open the repository containing path (default: .)
+  lazytree update      replace this binary with the latest release
   lazytree --version
   lazytree --help
 
 Press ? inside lazytree for key bindings. Optional config:
-~/.config/lazytree/config.toml (see the README).
+~/.config/lazytree/config.toml (see the README). Set update_check = false
+there to stop the startup check for new releases.
 `
 
 // version is set at release time (-ldflags "-X main.version=v0.1.0").
@@ -36,6 +40,12 @@ func main() {
 			return
 		case "--help", "-h", "help":
 			fmt.Print(usage)
+			return
+		case "update":
+			if err := runUpdate(); err != nil {
+				fmt.Fprintf(os.Stderr, "lazytree: %v\n", err)
+				os.Exit(1)
+			}
 			return
 		}
 		repoPath = os.Args[1]
@@ -71,7 +81,11 @@ func main() {
 	}
 
 	runner := &git.Runner{RepoPath: root}
-	model := ui.NewAppWithOptions(runner, optionsFrom(cfg))
+	opts := optionsFrom(cfg)
+	if cfg.UpdateCheck {
+		opts.CheckUpdate = updateChecker(version)
+	}
+	model := ui.NewAppWithOptions(runner, opts)
 
 	p := tea.NewProgram(
 		model,
@@ -95,4 +109,48 @@ func optionsFrom(cfg config.Config) ui.Options {
 		HideRefs:      cfg.HideRefs,
 		Layout:        cfg.Layout,
 	}
+}
+
+// updateChecker returns the startup check for a newer release, or nil for
+// builds that can't be compared ("dev").
+func updateChecker(current string) func(ctx context.Context) (string, error) {
+	if _, ok := update.ParseVersion(current); !ok {
+		return nil
+	}
+	return func(ctx context.Context) (string, error) {
+		rel, err := update.Latest(ctx, http.DefaultClient, update.APIBase, update.Repo)
+		if err != nil || !update.IsNewer(current, rel.Tag) {
+			return "", err
+		}
+		return rel.Tag, nil
+	}
+}
+
+// runUpdate implements `lazytree update`.
+func runUpdate() error {
+	if _, ok := update.ParseVersion(version); !ok {
+		fmt.Printf("lazytree %s is a development build; it can't be updated in place\n", version)
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("locate executable: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	client := &http.Client{}
+	rel, err := update.Latest(ctx, client, update.APIBase, update.Repo)
+	if err != nil {
+		return err
+	}
+	if !update.IsNewer(version, rel.Tag) {
+		fmt.Printf("lazytree %s is up to date\n", version)
+		return nil
+	}
+	fmt.Printf("updating lazytree %s -> %s\n", version, rel.Tag)
+	if err := update.Apply(ctx, client, rel, exe); err != nil {
+		return err
+	}
+	fmt.Printf("updated %s to %s\n", exe, rel.Tag)
+	return nil
 }

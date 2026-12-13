@@ -116,3 +116,13 @@ hash = "#ff8700"
 		t.Fatalf("documented config no longer loads: %v", err)
 	}
 }
+
+func TestUpdateCheckDefaultsOnAndCanBeDisabled(t *testing.T) {
+	if !Default().UpdateCheck {
+		t.Error("update_check should default to true")
+	}
+	cfg, err := LoadFile(write(t, "update_check = false\n"))
+	if err != nil || cfg.UpdateCheck {
+		t.Errorf("update_check = false: cfg.UpdateCheck=%v err=%v", cfg.UpdateCheck, err)
+	}
+}
