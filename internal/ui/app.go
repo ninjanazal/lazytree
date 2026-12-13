@@ -191,31 +191,60 @@ func (m *AppModel) scheduleAnimTick() tea.Cmd {
 	})
 }
 
+// fetchNow starts a user-requested fetch. It works whatever fetch_interval is
+// (including "off"). When background fetch is on, the countdown restarts so
+// the next automatic fetch is a full interval away rather than right behind
+// this one; with it off nothing is scheduled (tea.Tick(0) would spin).
+func (m *AppModel) fetchNow() tea.Cmd {
+	if m.fetchInFlight {
+		return m.flash("fetch already running")
+	}
+	m.fetchInFlight = true
+	cmds := []tea.Cmd{m.flash("fetching…"), m.fetchCmd(true)}
+	if m.fetchEvery > 0 {
+		cmds = append(cmds, m.scheduleFetchTick())
+	}
+	return tea.Batch(cmds...)
+}
+
+// manualFetchFlash is the footer text for a finished user-requested fetch.
+// Errors are cut to their first line so they fit the one-row footer.
+func manualFetchFlash(r MsgFetchResult) string {
+	switch {
+	case r.Err != nil:
+		first, _, _ := strings.Cut(strings.TrimSpace(r.Err.Error()), "\n")
+		return "fetch failed: " + first
+	case r.Changed:
+		return "fetched, updated"
+	}
+	return "already up to date"
+}
+
 // fetchCmd runs `git fetch` in the background, then checks whether it moved
 // any ref (branch/tag/remote-tracking hash) compared to m.refsFingerprint.
 // Errors are reported via MsgFetchResult but are otherwise swallowed by the
 // caller (live fetch is silent on failure). If the post-fetch ref check
 // itself fails, Changed is reported true so a real change can never be
 // silently dropped.
-func (m AppModel) fetchCmd() tea.Cmd {
+func (m AppModel) fetchCmd(manual bool) tea.Cmd {
 	before := m.refsFingerprint
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
 		defer cancel()
 		if err := git.Fetch(ctx, m.runner); err != nil {
-			return MsgFetchResult{Err: err}
+			return MsgFetchResult{Err: err, Manual: manual}
 		}
 		refsByHash, err := git.BuildRefsByHash(ctx, m.runner)
 		if err != nil {
-			return MsgFetchResult{Changed: true}
+			return MsgFetchResult{Changed: true, Manual: manual}
 		}
 		if git.RefsFingerprint(refsByHash) == before {
-			return MsgFetchResult{Changed: false}
+			return MsgFetchResult{Changed: false, Manual: manual}
 		}
 		// Pass the refs already fetched for this check through to the
 		// reload it triggers, so loadCommitsCmd doesn't pay for a second
 		// BuildRefsByHash call for the same generation.
-		return MsgFetchResult{Changed: true, RefsByHash: refsByHash}
+		return MsgFetchResult{Changed: true, RefsByHash: refsByHash, Manual: manual}
 	}
 }
 
@@ -454,7 +483,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, m.scheduleFetchTick())
 			if !m.fetchInFlight {
 				m.fetchInFlight = true
-				cmds = append(cmds, m.fetchCmd())
+				cmds = append(cmds, m.fetchCmd(false))
 			}
 		}
 
@@ -468,8 +497,11 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.reloadGen++
 			cmds = append(cmds, m.startReloadCmd(m.reloadGen, msg.RefsByHash))
 		}
-		// On error, or a fetch that moved nothing: swallow silently, the
-		// next tick retries/rechecks.
+		// A background fetch that errored or moved nothing is swallowed
+		// silently (the next tick retries); only a user-requested one reports.
+		if msg.Manual {
+			cmds = append(cmds, m.flash(manualFetchFlash(msg)))
+		}
 
 	case MsgDiffDebounce:
 		if msg.Seq == m.debounceSeq {
@@ -659,6 +691,8 @@ func (m AppModel) commitAction(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		return m, m.writePatchCmd(c.Hash), true
+	case key.Matches(msg, keys.Fetch):
+		return m, m.fetchNow(), true
 	}
 	return m, nil, false
 }

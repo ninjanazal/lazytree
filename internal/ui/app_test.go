@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -796,4 +797,59 @@ func TestNthParentKeysInPopup(t *testing.T) {
 	if got := m.log.commits[m.log.cursor].Hash; got != "c" || !strings.Contains(m.flashText, "no parent 9") {
 		t.Errorf("a missing parent must not move the cursor and must flash, got %s %q", got, m.flashText)
 	}
+}
+
+func TestApp_ManualFetch(t *testing.T) {
+	press := func(m AppModel) (AppModel, tea.Cmd) {
+		next, cmd := m.updateLogKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+		return next.(AppModel), cmd
+	}
+
+	t.Run("second press while running starts no fetch", func(t *testing.T) {
+		m := newSizedTestApp(t, 100, 40)
+		m.fetchInFlight = true
+		seq := m.fetchSeq
+		m, _ = press(m)
+		if m.flashText != "fetch already running" {
+			t.Errorf("flash = %q", m.flashText)
+		}
+		if m.fetchSeq != seq {
+			t.Error("a rejected press must not touch the background schedule")
+		}
+	})
+
+	t.Run("works with background fetch off and schedules no tick", func(t *testing.T) {
+		m := NewAppWithOptions(&git.Runner{RepoPath: "."}, Options{FetchInterval: 0})
+		m, cmd := press(m)
+		if cmd == nil || !m.fetchInFlight {
+			t.Fatal("f should start a fetch even when fetch_interval is off")
+		}
+		if !m.nextFetchAt.IsZero() {
+			t.Error("no automatic fetch may be scheduled when the interval is off")
+		}
+	})
+
+	t.Run("restarts the countdown when background fetch is on", func(t *testing.T) {
+		m := NewAppWithOptions(&git.Runner{RepoPath: "."}, Options{FetchInterval: time.Minute})
+		seq := m.fetchSeq
+		m, _ = press(m)
+		if m.fetchSeq == seq {
+			t.Error("the pending tick must be invalidated so a fetch doesn't follow right behind")
+		}
+	})
+
+	t.Run("only a manual result reports", func(t *testing.T) {
+		m := newSizedTestApp(t, 100, 40)
+		m.fetchInFlight = true
+		next, _ := m.Update(MsgFetchResult{Err: errors.New("git fetch: boom\nsecond line"), Manual: true})
+		m = next.(AppModel)
+		if m.fetchInFlight || m.flashText != "fetch failed: git fetch: boom" {
+			t.Errorf("inFlight=%v flash=%q", m.fetchInFlight, m.flashText)
+		}
+		m.flashText = ""
+		next, _ = m.Update(MsgFetchResult{Err: errors.New("boom")})
+		if got := next.(AppModel).flashText; got != "" {
+			t.Errorf("a background failure must stay silent, got %q", got)
+		}
+	})
 }

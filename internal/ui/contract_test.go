@@ -9,7 +9,7 @@ import (
 // without a 2.0. If a test here fails, you are changing the public surface.
 
 func TestActionNamesAreStable(t *testing.T) {
-	want := []string{"back", "bottom", "child", "copy", "down", "edit", "enter", "head", "help",
+	want := []string{"back", "bottom", "child", "copy", "down", "edit", "enter", "fetch", "head", "help",
 		"next_match", "page_down", "page_up", "parent", "prev_match", "quit", "search",
 		"toggle_refs", "toggle_remotes", "toggle_tags", "top", "up", "zen"}
 	assertStable(t, "action", want, ActionNames())

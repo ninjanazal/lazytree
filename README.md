@@ -105,6 +105,7 @@ Press `?` inside lazytree for the key bindings.
 | `ctrl+d` `ctrl+u` | Page down / up |
 | `g` `G` | First / last commit |
 | `H` | Jump to HEAD |
+| `f` | Fetch now (`git fetch --all`; restarts the background countdown) |
 | `p` `c` | Parent / child commit (also inside the diff) |
 | `1`–`9` | Jump to the nth parent of a merge (numbered in the diff header) |
 | `enter` | Open the diff (focus it in split view) |
@@ -159,7 +160,7 @@ hash = "#ff8700"
 <details>
 <summary>Key action names and color names</summary>
 
-**Actions:** `up` `down` `page_up` `page_down` `top` `bottom` `enter` `back` `search` `next_match` `prev_match` `parent` `child` `head` `copy` `edit` `toggle_refs` `toggle_tags` `toggle_remotes` `zen` `help` `quit`
+**Actions:** `up` `down` `page_up` `page_down` `top` `bottom` `enter` `back` `search` `next_match` `prev_match` `parent` `child` `head` `copy` `edit` `fetch` `toggle_refs` `toggle_tags` `toggle_remotes` `zen` `help` `quit`
 
 **Colors:** `selected` `hash` `author` `date` `help` `border` `accent` `title` `error` `head` `branch` `remote` `tag` `stash` `added` `removed` `diff_file` `diff_hunk`
 
