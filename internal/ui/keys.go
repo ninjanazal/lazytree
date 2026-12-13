@@ -30,6 +30,7 @@ type keyMap struct {
 	Head      key.Binding
 	Copy      key.Binding
 	Edit      key.Binding
+	Fetch     key.Binding
 	Tags      key.Binding
 	Split     key.Binding
 	Remotes   key.Binding
@@ -117,6 +118,10 @@ var keys = keyMap{
 		key.WithKeys("o"),
 		key.WithHelp("o", "open commit in $EDITOR"),
 	),
+	Fetch: key.NewBinding(
+		key.WithKeys("f"),
+		key.WithHelp("f", "fetch now"),
+	),
 	Split: key.NewBinding(
 		key.WithKeys("v"),
 		key.WithHelp("v", "toggle split view"),
@@ -148,7 +153,7 @@ func (k keyMap) helpGroups() []helpGroup {
 	return []helpGroup{
 		{"Navigate", []key.Binding{k.Down, k.Up, k.PageDown, k.PageUp, k.Top, k.Bottom, k.Head, k.Parent, k.NthParent, k.Child}},
 		{"Search", []key.Binding{k.Search, k.NextHit, k.PrevHit}},
-		{"Commits", []key.Binding{k.Enter, k.Copy, k.Edit, k.Toggle}},
+		{"Commits", []key.Binding{k.Enter, k.Copy, k.Edit, k.Fetch, k.Toggle}},
 		{"View", []key.Binding{k.Split, k.Tags, k.Remotes, k.Zen, k.Help, k.Back, k.Quit}},
 	}
 }
@@ -209,6 +214,7 @@ func bindingTargets() map[string]*key.Binding {
 		"head":           &keys.Head,
 		"copy":           &keys.Copy,
 		"edit":           &keys.Edit,
+		"fetch":          &keys.Fetch,
 		"toggle_refs":    &keys.Toggle,
 		"toggle_tags":    &keys.Tags,
 		"toggle_remotes": &keys.Remotes,

@@ -7,6 +7,9 @@ README "Compatibility" section for what is covered).
 
 ## [Unreleased]
 
+### Added
+- `f` fetches on demand (works even with `fetch_interval = "off"`); the result is flashed in the footer. Remappable as the `fetch` action.
+
 ## [1.0.0] - 2026-10-15
 
 First public release. Highlights since the initial commits:

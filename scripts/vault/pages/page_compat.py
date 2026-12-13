@@ -1,6 +1,6 @@
 from common import *
 
-ACTIONS = ["back", "bottom", "child", "copy", "down", "edit", "enter", "head", "help", "next_match", "page_down",
+ACTIONS = ["back", "bottom", "child", "copy", "down", "edit", "enter", "fetch", "head", "help", "next_match", "page_down",
            "page_up", "parent", "prev_match", "quit", "search", "toggle_refs", "toggle_remotes", "toggle_tags", "top", "up", "zen"]
 COLORS = ["accent", "added", "author", "border", "branch", "date", "diff_file", "diff_hunk", "error", "hash", "head",
           "help", "remote", "removed", "selected", "stash", "tag", "title"]

@@ -46,6 +46,10 @@ type MsgFetchResult struct {
 	Err        error
 	Changed    bool
 	RefsByHash map[string][]model.Ref
+	// Manual is true when the user asked for the fetch (the fetch key), in
+	// which case the outcome, including an error, is flashed in the footer
+	// instead of being swallowed.
+	Manual bool
 }
 
 // MsgDiffLoaded reports the result of a diff load, success or failure. A
