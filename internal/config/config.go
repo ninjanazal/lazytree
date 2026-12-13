@@ -30,6 +30,8 @@ type Config struct {
 	HideTags    bool
 	HideRemotes bool
 	HideRefs    []string
+	// UpdateCheck enables the startup check for a newer release.
+	UpdateCheck bool
 	// Keys rebinds actions: action name -> keys. Names are validated by the
 	// ui package (ui.ApplyKeys).
 	Keys map[string][]string
@@ -41,7 +43,7 @@ type Config struct {
 
 // Default returns the settings used when no config file exists.
 func Default() Config {
-	return Config{FetchInterval: 60 * time.Second, ShowAll: true, Theme: "auto", Layout: "auto"}
+	return Config{FetchInterval: 60 * time.Second, ShowAll: true, Theme: "auto", Layout: "auto", UpdateCheck: true}
 }
 
 // file mirrors the TOML layout. Pointers distinguish "unset" from zero values.
@@ -54,6 +56,7 @@ type file struct {
 	HideRemotes   *bool    `toml:"hide_remotes"`
 	HideRefs      []string `toml:"hide_refs"`
 	LaneColors    []string `toml:"lane_colors"`
+	UpdateCheck   *bool    `toml:"update_check"`
 
 	Keys   map[string][]string `toml:"keys"`
 	Colors map[string]string   `toml:"colors"`
@@ -99,7 +102,7 @@ func LoadFile(path string) (Config, error) {
 		return Default(), fmt.Errorf("config %s: %w", path, err)
 	}
 	if undecoded := md.Undecoded(); len(undecoded) > 0 {
-		return Default(), fmt.Errorf("config %s: unknown key %q (valid: fetch_interval, show_all, theme, layout, hide_tags, hide_remotes, hide_refs, lane_colors, [keys], [colors])", path, undecoded[0].String())
+		return Default(), fmt.Errorf("config %s: unknown key %q (valid: fetch_interval, show_all, theme, layout, hide_tags, hide_remotes, hide_refs, lane_colors, update_check, [keys], [colors])", path, undecoded[0].String())
 	}
 	if f.FetchInterval != nil {
 		d, err := parseInterval(*f.FetchInterval)
@@ -124,6 +127,9 @@ func LoadFile(path string) (Config, error) {
 			return Default(), fmt.Errorf("config %s: layout %q must be auto, split or popup", path, *f.Layout)
 		}
 		cfg.Layout = layout
+	}
+	if f.UpdateCheck != nil {
+		cfg.UpdateCheck = *f.UpdateCheck
 	}
 	if f.HideTags != nil {
 		cfg.HideTags = *f.HideTags

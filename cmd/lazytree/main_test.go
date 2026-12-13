@@ -40,3 +40,18 @@ func TestUsageDocumentsFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateCheckerSkipsDevBuilds(t *testing.T) {
+	if updateChecker("dev") != nil {
+		t.Error("dev builds must not check for updates")
+	}
+	if updateChecker("1.0.0") == nil {
+		t.Error("release builds should get an update checker")
+	}
+}
+
+func TestUsageDocumentsUpdate(t *testing.T) {
+	if !strings.Contains(usage, "lazytree update") {
+		t.Error("usage should document the update subcommand")
+	}
+}

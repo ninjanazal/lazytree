@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ const fetchTimeout = 30 * time.Second
 const deepSearchTimeout = 60 * time.Second
 const animInterval = 120 * time.Millisecond
 const countdownInterval = 1 * time.Second
+const updateCheckTimeout = 5 * time.Second
 
 type viewMode int
 
@@ -83,6 +85,8 @@ type AppModel struct {
 
 	animSeq int // guards the self-rescheduling MsgAnimationTick chain (zen mode)
 	tickSeq int // guards the self-rescheduling MsgCountdownTick chain (footer redraw)
+
+	checkUpdate func(ctx context.Context) (string, error) // nil: no update check
 }
 
 // Options are the user-configurable settings (see internal/config).
@@ -93,6 +97,10 @@ type Options struct {
 	HideRemotes   bool          // start with remote-branch pills hidden
 	HideRefs      []string      // ref-name globs whose pills are always hidden
 	Layout        string        // "auto" (split on wide terminals), "split" or "popup"
+	// CheckUpdate, when non-nil, is run once in the background at startup and
+	// returns the latest released version ("" or an error means nothing to
+	// report). nil disables the check, so no network request is made.
+	CheckUpdate func(ctx context.Context) (string, error)
 }
 
 // DefaultOptions are used when there is no config file.
@@ -121,6 +129,8 @@ func NewAppWithOptions(runner *git.Runner, opts Options) AppModel {
 		repoName:   filepath.Base(runner.RepoPath),
 		fetchSeq:   1,
 		tickSeq:    1,
+
+		checkUpdate: opts.CheckUpdate,
 	}
 	m.layoutPref = opts.Layout
 	if m.layoutPref == "" {
@@ -148,12 +158,30 @@ func (m AppModel) Init() tea.Cmd {
 			return MsgCountdownTick{Seq: m.tickSeq}
 		}),
 	}
+	if m.checkUpdate != nil {
+		cmds = append(cmds, m.checkUpdateCmd())
+	}
 	if m.fetchEvery > 0 {
 		cmds = append(cmds, tea.Tick(m.fetchEvery, func(time.Time) tea.Msg {
 			return MsgFetchTick{Seq: m.fetchSeq}
 		}))
 	}
 	return tea.Batch(cmds...)
+}
+
+// checkUpdateCmd asks for the latest release once, with a short timeout.
+// Errors and "nothing newer" produce no message: the check is best effort.
+func (m AppModel) checkUpdateCmd() tea.Cmd {
+	check := m.checkUpdate
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), updateCheckTimeout)
+		defer cancel()
+		latest, err := check(ctx)
+		if err != nil || latest == "" {
+			return nil
+		}
+		return MsgUpdateAvailable{Latest: latest}
+	}
 }
 
 // scheduleFetchTick bumps the fetch sequence and returns a tea.Cmd that,
@@ -540,6 +568,9 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// stays interactive.
 		m.banner.set(msg.Err)
 		m.loading = false
+
+	case MsgUpdateAvailable:
+		cmds = append(cmds, m.flash(fmt.Sprintf("update %s available: run \"lazytree update\"", msg.Latest)))
 
 	case MsgFlash:
 		cmds = append(cmds, m.flash(msg.Text))

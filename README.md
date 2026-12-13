@@ -54,6 +54,8 @@ It is inspired by `gitk --all` for history topology and `lazygit` for keyboard-d
 
 **Prebuilt binary** (Linux, amd64 and arm64): download the archive for your architecture from the [releases page](https://github.com/eurico-martins/lazytree/releases), unpack it and put `lazytree` on your `PATH`. Verify it against `checksums.txt` from the same release.
 
+**Updating:** at startup lazytree makes one HTTPS request to `api.github.com` to look for a newer release and, if there is one, shows a notice in the footer. Run `lazytree update` to replace the binary with the latest Linux release (the archive is verified against the release's `checksums.txt`; nothing is replaced unless you run that command). Disable the check with `update_check = false` in the config. Builds from source and `go install` are not updated this way. To open a repository in a directory literally named `update`, pass `./update`.
+
 **With Go** (1.26.5 or newer):
 
 ```bash
@@ -149,6 +151,7 @@ hide_tags = false
 hide_remotes = false
 hide_refs = ["origin/dependabot/*"]    # ref-name globs to hide; "*" matches anything
 lane_colors = ["#5f87ff", "208"]       # replace the graph lane colors
+update_check = true                    # false: never check for new releases at startup
 
 [keys]                   # rebind actions: action = ["key", ...]
 zen = ["x"]

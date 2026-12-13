@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -852,4 +853,33 @@ func TestApp_ManualFetch(t *testing.T) {
 			t.Errorf("a background failure must stay silent, got %q", got)
 		}
 	})
+}
+
+func TestApp_UpdateAvailableFlashes(t *testing.T) {
+	m := newSizedTestApp(t, 100, 40)
+	updated, _ := m.Update(MsgUpdateAvailable{Latest: "v1.2.0"})
+	m = updated.(AppModel)
+	if !strings.Contains(m.View(), "v1.2.0 available") {
+		t.Errorf("update notice missing from footer:\n%s", m.View())
+	}
+}
+
+func TestApp_UpdateCheckOnlyWhenConfigured(t *testing.T) {
+	// No CheckUpdate: Init must not start a check (no network request).
+	calls := 0
+	check := func(context.Context) (string, error) { calls++; return "v2.0.0", nil }
+	m := NewAppWithOptions(&git.Runner{RepoPath: "."}, Options{})
+	if m.checkUpdate != nil {
+		t.Fatal("check must be off unless Options.CheckUpdate is set")
+	}
+	m = NewAppWithOptions(&git.Runner{RepoPath: "."}, Options{CheckUpdate: check})
+	msg := m.checkUpdateCmd()()
+	if got, ok := msg.(MsgUpdateAvailable); !ok || got.Latest != "v2.0.0" || calls != 1 {
+		t.Errorf("check result = %#v after %d calls", msg, calls)
+	}
+	failing := func(context.Context) (string, error) { return "", errors.New("offline") }
+	m = NewAppWithOptions(&git.Runner{RepoPath: "."}, Options{CheckUpdate: failing})
+	if msg := m.checkUpdateCmd()(); msg != nil {
+		t.Errorf("a failed check must stay silent, got %#v", msg)
+	}
 }
