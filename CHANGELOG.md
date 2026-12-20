@@ -7,6 +7,9 @@ README "Compatibility" section for what is covered).
 
 ## [Unreleased]
 
+### Fixed
+- Zen mode with a tree taller than the screen now follows the growth from oldest to newest and stays on the newest commits instead of clipping them off.
+
 ### Added
 - `f` fetches on demand (works even with `fetch_interval = "off"`); the result is flashed in the footer. Remappable as the `fetch` action.
 - `lazytree update` replaces the binary with the latest Linux release (sha256 verified against `checksums.txt`). At startup lazytree checks for a newer release in the background and shows a footer notice; set `update_check = false` to disable it.

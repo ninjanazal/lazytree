@@ -49,7 +49,9 @@ type zenChar struct {
 // zenPane renders an animated, decrypting title (repo name + live commit
 // count) above the commit graph itself — the same lanes and connectors as
 // the normal log view's graph column, no frame, no hash/subject/author/
-// date. The tree grows in from its root, then breathes gently in place.
+// date. The tree grows in from its root (oldest commit) toward the newest;
+// when taller than the pane the window follows the growth front and rests on
+// the newest commits, then the tree breathes gently in place.
 // Meant to be left open and glanced at, not worked from.
 type zenPane struct {
 	width, height int
@@ -149,6 +151,18 @@ func (z zenPane) breathDot() rune {
 	return zenBreathGlyphs[phase]
 }
 
+// visibleLines returns the tree rows to draw. The tree is newest-first and
+// grows from its root (the last row) upward, so the revealed block is
+// treeLines[len-revealed:]. When it is taller than the pane, keep its top —
+// the growth front — so the newest commits stay in view while growing and
+// once grown, instead of clipping them off.
+func (z zenPane) visibleLines() []string {
+	start := len(z.treeLines) - z.revealed
+	rowBudget := max(z.height-6, 1)
+	end := min(start+rowBudget, len(z.treeLines))
+	return z.treeLines[start:end]
+}
+
 func (z zenPane) View() string {
 	if z.width == 0 || z.height == 0 || len(z.title) == 0 {
 		return ""
@@ -160,11 +174,7 @@ func (z zenPane) View() string {
 	if len(z.treeLines) > 0 && z.revealed > 0 {
 		body.WriteString("\n\n")
 
-		start := len(z.treeLines) - z.revealed
-		visible := z.treeLines[start:]
-		if rowBudget := max(z.height-6, 1); len(visible) > rowBudget {
-			visible = visible[len(visible)-rowBudget:]
-		}
+		visible := z.visibleLines()
 
 		dot := string(z.breathDot())
 		for _, line := range visible {

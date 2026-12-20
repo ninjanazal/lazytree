@@ -98,3 +98,31 @@ func TestZenTreeLines_MatchesLayoutRows(t *testing.T) {
 		t.Errorf("each commit contributes at least one row, got %d", len(lines))
 	}
 }
+
+// TestZenPane_WindowFollowsGrowthFront is a regression test: a tree taller
+// than the pane used to stay pinned to its oldest rows, clipping the newest
+// commits. The window must follow the growth front and rest on the newest.
+func TestZenPane_WindowFollowsGrowthFront(t *testing.T) {
+	z := newZenPane()
+	z.setSize(80, 20)
+	cs := longHistory(200)
+	z.rebuild("demo", cs, graph.Layout(cs))
+	budget := max(z.height-6, 1)
+	if len(z.treeLines) <= budget {
+		t.Fatalf("test needs a tree taller than the pane: %d <= %d", len(z.treeLines), budget)
+	}
+
+	for z.revealed < len(z.treeLines) {
+		z.advance()
+		vis := z.visibleLines()
+		if len(vis) > budget {
+			t.Fatalf("visible %d rows, budget %d", len(vis), budget)
+		}
+		if vis[0] != z.treeLines[len(z.treeLines)-z.revealed] {
+			t.Fatalf("revealed=%d: window must start at the newest revealed row", z.revealed)
+		}
+	}
+	if z.visibleLines()[0] != z.treeLines[0] {
+		t.Error("once grown, the window must show the newest commit first")
+	}
+}
